@@ -1,0 +1,9 @@
+data/
+.garminconnect/
+*.log
+*.txt
+.env
+.venv/
+__pycache__/
+*.pyc
+garmin_tokens_b64.txt

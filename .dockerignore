@@ -1,0 +1,6 @@
+.venv
+.git
+.github
+data/fit
+sync.log
+**/__pycache__

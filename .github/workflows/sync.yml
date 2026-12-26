@@ -1,0 +1,61 @@
+name: Sync Garmin data
+
+# Pull fresh Garmin data. Public copy: data is uploaded as an artifact, never committed.
+
+on:
+  schedule:
+    - cron: "5 * * * *"     # every hour at :05 (GitHub may still start it late)
+    # (7-day overlap on each run catches late watch syncs)
+  workflow_dispatch:
+    inputs:
+      start:
+        description: "Backfill start date (YYYY-MM-DD), optional"
+        required: false
+      title_id:
+        description: "Activity id to rename in Garmin (used by the set_activity_title tool)"
+        required: false
+      title_text:
+        description: "New title"
+        required: false
+      title_desc:
+        description: "Description to add (only if the activity has none)"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency: garmin-sync
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest   # change to `self-hosted` to use your own runner
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - name: Restore Garmin login (rotated tokens from previous run)
+        uses: actions/cache@v4
+        with:
+          path: ~/.garminconnect
+          key: garmin-tokens-${{ github.run_id }}   # new key each run so the refreshed token is saved
+          restore-keys: garmin-tokens-
+      - name: Sync
+        env:
+          GARMIN_TOKENS_B64: ${{ secrets.GARMIN_TOKENS_B64 }}
+          TITLE_ID: ${{ inputs.title_id }}
+          TITLE_TEXT: ${{ inputs.title_text }}
+          TITLE_DESC: ${{ inputs.title_desc }}
+          START: ${{ inputs.start }}
+        run: |
+          if [ -n "$TITLE_ID" ]; then garmin-title   # rename one activity (from the set_activity_title tool)
+          elif [ -n "$START" ]; then garmin-sync --start "$START"; else garmin-sync --days 7; fi
+      # The original private setup commits data/ back to a PRIVATE repo. That step is removed here on purpose:
+      # in a public repo it would publish your health data. To keep it, run this workflow only in a private repo.
+      - name: Upload data as a private artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: garmin-data
+          path: data
+          retention-days: 7

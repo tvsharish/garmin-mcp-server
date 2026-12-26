@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: garmin-mcp
+    runtime: docker
+    plan: free
+    autoDeploy: true
+    # Data is read live from GitHub, so data commits must not trigger a redeploy.
+    buildFilter:
+      ignoredPaths:
+        - data/**
+        - .github/**
+    envVars:
+      - key: MCP_PATH_TOKEN
+        sync: false           # long random [A-Za-z0-9] string; the MCP URL is /<token>/mcp
+      - key: GITHUB_REPO
+        value: <your-user>/<your-private-data-repo>
+      - key: GITHUB_TOKEN
+        sync: false           # fine-grained token: this repo only, Contents: read, Actions: read & write
